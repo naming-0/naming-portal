@@ -1128,7 +1128,11 @@
 
       // 모드에 따른 기본 줌 거리 자동 보정 (단독 뷰어 및 비교 모드 모두 크게 보이도록 확대)
       if (isMulti) {
-        state.targetZoom = Math.max(68, totalWidth * 0.46 + 22);
+        if (state.mode === 'shade-compare' && (state.activeSingleId === 'slimliner' || state.activeSingleId === 'dualliner')) {
+          state.targetZoom = Math.max(150, totalWidth * 0.56 + 75);
+        } else {
+          state.targetZoom = Math.max(68, totalWidth * 0.46 + 22);
+        }
       } else {
         const singleItem = itemsToRender[0];
         if (singleItem && (singleItem.id === 'blusher' || singleItem.id === 'lip')) {
@@ -1232,7 +1236,11 @@
       });
 
       if (state.mode === 'compare' || state.mode === 'shade-compare') {
-        state.targetZoom = Math.max(96, totalWidth * 0.52 + 30);
+        if (state.mode === 'shade-compare' && (state.activeSingleId === 'slimliner' || state.activeSingleId === 'dualliner')) {
+          state.targetZoom = Math.max(185, totalWidth * 0.65 + 95);
+        } else {
+          state.targetZoom = Math.max(96, totalWidth * 0.52 + 30);
+        }
       } else {
         const singleItem = itemsToRender[0];
         if (singleItem && (singleItem.id === 'blusher' || singleItem.id === 'lip')) {
