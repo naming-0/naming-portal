@@ -1122,15 +1122,20 @@
         });
         const basePlate = new THREE.Mesh(lineGeo, lineMat);
         basePlate.rotation.x = -Math.PI / 2;
-        basePlate.position.y = (-maxHeight / 2) - 0.3;
+        basePlate.position.y = -maxHeight / 2 - 0.6;
         stageGroup.add(basePlate);
       }
 
-      // 모드에 따른 기본 줌 거리 자동 보정 (비교 모드에서도 단상자가 화면에 크게 차도록 확대)
+      // 모드에 따른 기본 줌 거리 자동 보정 (단독 뷰어 및 비교 모드 모두 크게 보이도록 확대)
       if (isMulti) {
-        state.targetZoom = Math.max(92, totalWidth * 0.62 + 30);
+        state.targetZoom = Math.max(68, totalWidth * 0.46 + 22);
       } else {
-        state.targetZoom = 82;
+        const singleItem = itemsToRender[0];
+        if (singleItem && (singleItem.id === 'blusher' || singleItem.id === 'lip')) {
+          state.targetZoom = 62;
+        } else {
+          state.targetZoom = 82;
+        }
       }
     }
 
@@ -1227,9 +1232,14 @@
       });
 
       if (state.mode === 'compare' || state.mode === 'shade-compare') {
-        state.targetZoom = Math.max(138, totalWidth * 0.72 + 45);
+        state.targetZoom = Math.max(96, totalWidth * 0.52 + 30);
       } else {
-        state.targetZoom = 128;
+        const singleItem = itemsToRender[0];
+        if (singleItem && (singleItem.id === 'blusher' || singleItem.id === 'lip')) {
+          state.targetZoom = 96;
+        } else {
+          state.targetZoom = 128;
+        }
       }
     }
 
