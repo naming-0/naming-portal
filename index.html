@@ -165,6 +165,13 @@
           >
             색상 비교
           </button>
+          <button
+            id="btn-mode-before-after"
+            onclick="setViewerMode('before-after')"
+            class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all text-[#666666] hover:text-[#111111]"
+          >
+            전후 비교
+          </button>
         </div>
       </div>
     </header>
@@ -264,6 +271,7 @@
         sku: 'NM-CSH',
         graphicShape: 'oval',
         sideBandStyle: 'full-right',
+        originalFrontImageUrl: GDRIVE_IMG('1fKnOdLmmUSECGeUd14Yknsi9DZKYdTOc'),
         // 쿠션 전체 공통 5면 도안 이미지 (원본 쿠션 5면 복구: left/bottom 교차 적용)
         commonFaces: {
           back: GDRIVE_IMG('1b4GdUtd0Zm6zTxFJz7bRUOxc_bdc6Bua'),
@@ -313,6 +321,7 @@
         sku: 'NM-LIP',
         graphicShape: 'block',
         sideBandStyle: 'top-bottom',
+        originalFrontImageUrl: GDRIVE_IMG('1om8BWIHjDuGO2ZMJ9KW2C0ogPwxaWePT'),
         // 립 전체 공통 5면 도안 이미지 (좌측면·아랫면 교차 교체 반영)
         commonFaces: {
           back: GDRIVE_IMG('1y1ih_zX7FRHY_eFX4gGWGsnr5j96wkb9'),
@@ -380,6 +389,7 @@
         sku: 'NM-BLS',
         graphicShape: 'circle',
         sideBandStyle: 'full-right',
+        originalFrontImageUrl: GDRIVE_IMG('1TGXqew7LTJKizHE7QOSVLcVCGikDnY7m'),
         // 블러셔 공통 5면 도안 이미지 (뒤 → 좌 → 우 → 위 → 아래)
         commonFaces: {
           back: GDRIVE_IMG('12TWAKLXkjDV0unGrqCazjAz-VXUkMCrS'),
@@ -429,6 +439,7 @@
         sku: 'NM-SLM',
         graphicShape: 'line',
         sideBandStyle: 'top-bottom',
+        originalFrontImageUrl: GDRIVE_IMG('1oz_vRcdsPd6N0ZJvkhPJK3F_Bawghvb7'),
         // 슬림라이너 공통 5면 도안 이미지 (뒤 → 좌 → 우 → 위 → 아래)
         commonFaces: {
           back: GDRIVE_IMG('1i4rvoeH-bSAE4qhGjyLe9p5_HUUepp--'),
@@ -479,6 +490,7 @@
         graphicShape: 'dualtone',
         secondaryColor: '#D6B69C',
         sideBandStyle: 'full-right',
+        originalFrontImageUrl: GDRIVE_IMG('13BuO4bdPdeOgtd4mskRV5soKowNstz-t'),
         // 듀얼라이너 공통 5면 도안 이미지 (뒤 → 좌 → 우 → 위 → 아래)
         commonFaces: {
           back: GDRIVE_IMG('1Cjdu-1GGHrmO2axl7_SvvHx5dptwCNwf'),
@@ -521,7 +533,7 @@
      * 2. 애플리케이션 전역 상태 (단독 뷰어 / 비교 모드, 회전 각도, 줌 거리)
      */
     const state = {
-      mode: 'single', // 'single' | 'compare' | 'shade-compare'
+      mode: 'single', // 'single' | 'compare' | 'shade-compare' | 'before-after'
       activeSingleId: 'cushion',
       compareIds: ['cushion', 'blusher', 'lip'],
       compareShadeIndices: [0, 1, 2, 3],
@@ -1022,6 +1034,24 @@
       if (state.mode === 'single') {
         return [boxCatalog.find(b => b.id === state.activeSingleId) || boxCatalog[0]];
       }
+      if (state.mode === 'before-after') {
+        const baseItem = boxCatalog.find(b => b.id === state.activeSingleId) || boxCatalog[0];
+        const currentShade = baseItem.shades[baseItem.selectedShadeIdx] || baseItem.shades[0];
+        const beforeItem = {
+          ...baseItem,
+          id: `${baseItem.id}_before`,
+          selectedShadeIdx: 0,
+          shades: [
+            {
+              code: 'BEFORE',
+              name: 'ORIGINAL',
+              color: '#E5E5E5',
+              frontImageUrl: baseItem.originalFrontImageUrl || currentShade.frontImageUrl
+            }
+          ]
+        };
+        return [beforeItem, baseItem];
+      }
       if (state.mode === 'shade-compare') {
         const baseItem = boxCatalog.find(b => b.id === state.activeSingleId) || boxCatalog[0];
         const validIndices = state.compareShadeIndices
@@ -1047,7 +1077,7 @@
       const CUSHION_REF_HEIGHT_MM = 75;
       const CUSHION_VISUAL_SIZE = 78;
       const unitScale = CUSHION_VISUAL_SIZE / CUSHION_REF_HEIGHT_MM;
-      const isMulti = state.mode === 'compare' || state.mode === 'shade-compare';
+      const isMulti = state.mode === 'compare' || state.mode === 'shade-compare' || state.mode === 'before-after';
       const spacing = isMulti ? state.spacingMm : 0;
 
       // 전체 가로 너비 계산
@@ -1128,7 +1158,7 @@
 
       // 모드에 따른 기본 줌 거리 자동 보정 (단독 뷰어 및 비교 모드 모두 크게 보이도록 확대)
       if (isMulti) {
-        if (state.mode === 'shade-compare' && (state.activeSingleId === 'slimliner' || state.activeSingleId === 'dualliner')) {
+        if ((state.mode === 'shade-compare' || state.mode === 'before-after') && (state.activeSingleId === 'slimliner' || state.activeSingleId === 'dualliner')) {
           state.targetZoom = Math.max(150, totalWidth * 0.56 + 75);
         } else {
           state.targetZoom = Math.max(68, totalWidth * 0.46 + 22);
@@ -1235,8 +1265,8 @@
         currentX += sw + spacing;
       });
 
-      if (state.mode === 'compare' || state.mode === 'shade-compare') {
-        if (state.mode === 'shade-compare' && (state.activeSingleId === 'slimliner' || state.activeSingleId === 'dualliner')) {
+      if (state.mode === 'compare' || state.mode === 'shade-compare' || state.mode === 'before-after') {
+        if ((state.mode === 'shade-compare' || state.mode === 'before-after') && (state.activeSingleId === 'slimliner' || state.activeSingleId === 'dualliner')) {
           state.targetZoom = Math.max(185, totalWidth * 0.65 + 95);
         } else {
           state.targetZoom = Math.max(96, totalWidth * 0.52 + 30);
@@ -1388,6 +1418,7 @@
       const btnSingle = document.getElementById('btn-mode-single');
       const btnCompare = document.getElementById('btn-mode-compare');
       const btnShadeCompare = document.getElementById('btn-mode-shade-compare');
+      const btnBeforeAfter = document.getElementById('btn-mode-before-after');
       const subbar = document.getElementById('compare-subbar');
       const subbarText = document.getElementById('compare-subbar-text');
 
@@ -1397,6 +1428,9 @@
       btnSingle.className = mode === 'single' ? activeCls : inactiveCls;
       btnCompare.className = mode === 'compare' ? activeCls : inactiveCls;
       btnShadeCompare.className = mode === 'shade-compare' ? activeCls : inactiveCls;
+      if (btnBeforeAfter) {
+        btnBeforeAfter.className = mode === 'before-after' ? activeCls : inactiveCls;
+      }
 
       if (mode === 'single') {
         subbar.classList.add('hidden');
@@ -1405,9 +1439,13 @@
         subbar.classList.remove('hidden');
         subbar.classList.add('flex');
         if (subbarText) {
-          subbarText.textContent = mode === 'shade-compare'
-            ? '우측 상단 호수 버튼을 클릭해 비교할 색상을 선택하세요'
-            : '알약 버튼을 클릭해 비교할 단상자를 다중 선택하세요 (최대 5개)';
+          if (mode === 'shade-compare') {
+            subbarText.textContent = '우측 상단 호수 버튼을 클릭해 비교할 색상을 선택하세요';
+          } else if (mode === 'before-after') {
+            subbarText.textContent = '좌측: 기존 원본 디자인(BEFORE) · 우측: 리디자인(AFTER)';
+          } else {
+            subbarText.textContent = '알약 버튼을 클릭해 비교할 단상자를 다중 선택하세요 (최대 5개)';
+          }
         }
       }
 
@@ -1426,7 +1464,7 @@
       container.innerHTML = '';
 
       boxCatalog.forEach((item) => {
-        const isActive = (state.mode === 'single' || state.mode === 'shade-compare')
+        const isActive = (state.mode === 'single' || state.mode === 'shade-compare' || state.mode === 'before-after')
           ? state.activeSingleId === item.id
           : state.compareIds.includes(item.id);
 
@@ -1446,7 +1484,7 @@
     }
 
     function handlePillClick(id) {
-      if (state.mode === 'single') {
+      if (state.mode === 'single' || state.mode === 'before-after') {
         state.activeSingleId = id;
         resetToDefaultView();
       } else if (state.mode === 'shade-compare') {
@@ -1507,6 +1545,34 @@
             '</button>';
         }
 
+        shadeSelector.innerHTML = chipsHtml;
+      } else if (state.mode === 'before-after') {
+        const item = boxCatalog.find(b => b.id === state.activeSingleId) || boxCatalog[0];
+        const shade = item.shades[item.selectedShadeIdx];
+
+        specPanel.innerHTML =
+          '<div class="font-display font-bold text-xs tracking-wider text-[#111111] uppercase">' +
+            item.enTitle + ' · BEFORE vs AFTER' +
+          '</div>' +
+          '<div class="text-[11px] font-mono text-[#767676]">' +
+            '좌: 기존 원본(BEFORE) &nbsp;·&nbsp; 우: 리디자인 ' + shade.code + ' (' + item.width + ' × ' + item.depth + ' × ' + item.height + ' mm)' +
+          '</div>';
+
+        // 우측 상단 호수 선택 버튼 (리디자인 AFTER 쪽 호수 실시간 변경)
+        let chipsHtml = '';
+        for (let idx = 0; idx < item.shades.length; idx++) {
+          const s = item.shades[idx];
+          const active = idx === item.selectedShadeIdx;
+          const btnClass = active
+            ? 'bg-[#111111] text-white border-[#111111]'
+            : 'bg-white/90 text-[#555555] border-[#E5E5E5] hover:border-[#111111] hover:text-[#111111]';
+          chipsHtml +=
+            '<button type="button" onclick="selectItemShade(\'' + item.id + '\', ' + idx + ')" ' +
+            'class="px-2.5 py-1 rounded-full text-[11px] font-medium transition-all flex items-center gap-1.5 border ' + btnClass + '">' +
+              '<span class="w-2 h-2 rounded-full border border-black/10" style="background-color:' + s.color + ';"></span>' +
+              '<span>' + s.code + '</span>' +
+            '</button>';
+        }
         shadeSelector.innerHTML = chipsHtml;
       } else if (state.mode === 'shade-compare') {
         const item = boxCatalog.find(b => b.id === state.activeSingleId) || boxCatalog[0];
