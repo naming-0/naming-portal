@@ -543,8 +543,8 @@
       targetRotY: -0.42,
       currentRotX: 0.22,
       currentRotY: -0.42,
-      targetZoom: 82,
-      currentZoom: 82,
+      targetZoom: 135,
+      currentZoom: 135,
       isDragging: false,
       prevMouseX: 0,
       prevMouseY: 0,
@@ -616,13 +616,11 @@
     function handleWindowResize() {
       const container = document.getElementById('viewer-canvas-container');
       if (!container || !isWebGLAvailable || !renderer || !camera) return;
-      const w = container.clientWidth;
-      // 모드에 따른 기본 줌 거리 자동 보정 (처음부터 크고 선명하게 보이도록 확대)
-      if (state.mode === 'compare') {
-        state.targetZoom = Math.max(155, totalWidth * 1.1 + 65);
-      } else {
-        state.targetZoom = 118;
-      }
+      const w = container.clientWidth || 800;
+      const h = container.clientHeight || 560;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
     }
 
     /**
@@ -735,7 +733,6 @@
         let changed = false;
         const baseH = boxItem.height || 78;
 
-        // 앞면 이미지의 실제 가로:세로 비율에 맞춰 상자 가로(W) 조정
         if (frontMeta && frontMeta.w > 0 && frontMeta.h > 0) {
           const newW = Math.round(baseH * (frontMeta.w / frontMeta.h));
           if (newW > 5 && Math.abs(boxItem.width - newW) >= 1) {
@@ -744,7 +741,6 @@
           }
         }
 
-        // 측면(또는 윗면) 이미지의 실제 비율에 맞춰 상자 깊이(D) 조정
         if (sideMeta && sideMeta.w > 0 && sideMeta.h > 0) {
           const newD = Math.round(baseH * (sideMeta.w / sideMeta.h));
           if (newD > 5 && Math.abs(boxItem.depth - newD) >= 1) {
@@ -774,7 +770,6 @@
       const faceOrder = ['right', 'left', 'top', 'bottom', 'front', 'back'];
 
       return faceOrder.map((faceType) => {
-        // 외부 이미지 URL 결정 (앞면은 shade.frontImageUrl, 나머지 면은 boxItem.commonFaces)
         const externalUrl = faceType === 'front'
           ? shade.frontImageUrl
           : (boxItem.commonFaces && boxItem.commonFaces[faceType]);
@@ -783,7 +778,6 @@
           const imgKey = `${boxItem.id}_${shade.code}_${faceType}_ext_${externalUrl.slice(-32)}`;
           let imgTex = textureCache.get(imgKey);
           if (!imgTex) {
-            // 폴백 캔버스 텍스처를 먼저 생성해 두고 외부 이미지 로드 완료 시 즉시 교체 (CORS/로딩 지연 방어)
             const fallbackCanvas = createFaceCanvas(boxItem, shade, faceType);
             imgTex = new THREE.CanvasTexture(fallbackCanvas);
             imgTex.encoding = THREE.sRGBEncoding;
@@ -801,11 +795,9 @@
               imgTex.magFilter = THREE.LinearFilter;
               imgTex.anisotropy = (renderer && renderer.capabilities) ? renderer.capabilities.getMaxAnisotropy() : 16;
               imgTex.needsUpdate = true;
-              // 실제 로드된 이미지 비율에 맞춰 상자 치수 자동 재조정
               syncBoxDimensionsFromImages(boxItem);
             };
             img.onerror = () => {
-              // 1차 CDN 실패 시 Google Drive view export URL로 자동 재시도
               if (!img.dataset.retried) {
                 img.dataset.retried = '1';
                 const idMatch = externalUrl.match(/\/d\/([^=]+)/);
@@ -840,10 +832,8 @@
 
     // [앞면] NAMING. 볼드 로고 + 제품 고유 그래픽 + 하단 제품명/호수
     function drawFrontFace(ctx, w, h, item, shade) {
-      const padX = w * 0.12;
       const padY = h * 0.11;
 
-      // 상단 NAMING. 볼드 타이포그래피
       ctx.fillStyle = '#111111';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
@@ -851,7 +841,6 @@
       ctx.font = `900 ${Math.max(20, brandSize)}px Inter, sans-serif`;
       ctx.fillText('NAMING.', w / 2, padY);
 
-      // 중앙 컬러 그래픽
       const centerX = w / 2;
       const centerY = h * 0.51;
 
@@ -887,7 +876,6 @@
       }
       ctx.restore();
 
-      // 하단 제품명 & 호수 표기
       ctx.fillStyle = '#111111';
       ctx.textBaseline = 'bottom';
       const titleSize = Math.min(Math.round(w * 0.048), Math.round(h * 0.032));
@@ -910,7 +898,6 @@
         ctx.fillRect(0, h * 0.86, w, h * 0.14);
       }
 
-      // 세로 회전 타이포그래피
       ctx.save();
       ctx.translate(w / 2, h / 2);
       ctx.rotate(Math.PI / 2);
@@ -925,9 +912,8 @@
       ctx.restore();
     }
 
-    // [윗면] 개봉 턱(Tuck-in Flap) 슬릿 라인 및 호수 표기 (첨부 스크린샷 상단 디테일 반영)
+    // [윗면] 개봉 턱(Tuck-in Flap) 슬릿 라인 및 호수 표기
     function drawTopFace(ctx, w, h, item, shade) {
-      // 종이 뚜껑 접힘선 및 개봉 슬릿 표현
       ctx.strokeStyle = '#222222';
       ctx.lineWidth = Math.max(3, Math.min(w, h) * 0.015);
       ctx.beginPath();
@@ -935,7 +921,6 @@
       ctx.lineTo(w * 0.78, h * 0.5);
       ctx.stroke();
 
-      // 호수 텍스트
       ctx.fillStyle = '#111111';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -948,7 +933,6 @@
     function drawBottomFace(ctx, w, h, item, shade) {
       const pad = Math.min(w, h) * 0.1;
 
-      // 바코드 줄무늬 생성
       const barAreaW = w * 0.55;
       const barAreaH = h * 0.38;
       const startX = pad;
@@ -967,12 +951,10 @@
         idx++;
       }
 
-      // 품번 텍스트
       ctx.font = `600 ${Math.max(12, Math.round(h * 0.08))}px monospace`;
       ctx.textAlign = 'left';
       ctx.fillText(`${item.sku}-${shade.code}`, startX, startY + barAreaH + Math.max(14, h * 0.1));
 
-      // 우측 원형 쉐이드 스티커
       const r = Math.min(w, h) * 0.18;
       ctx.beginPath();
       ctx.arc(w - pad - r, pad + r, r, 0, Math.PI * 2);
@@ -982,7 +964,6 @@
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // 하단 재활용 '종이' 표기
       ctx.fillStyle = '#111111';
       ctx.textAlign = 'right';
       ctx.font = `700 ${Math.max(11, Math.round(h * 0.075))}px Pretendard, sans-serif`;
@@ -1002,7 +983,6 @@
       ctx.font = `600 ${Math.max(11, Math.round(w * 0.036))}px Pretendard, sans-serif`;
       ctx.fillText(`${item.krTitle} [${shade.code}]`, padX, padY + h * 0.06);
 
-      // 가로 구분선
       ctx.strokeStyle = '#111111';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -1010,7 +990,6 @@
       ctx.lineTo(w - padX, padY + h * 0.09);
       ctx.stroke();
 
-      // 전성분 더미 텍스트 라인 (정돈된 타이포 패턴)
       ctx.fillStyle = '#555555';
       const lineCount = 12;
       const startLineY = padY + h * 0.14;
@@ -1020,15 +999,13 @@
         ctx.fillRect(padX, startLineY + i * lineGap, lineW, Math.max(2, h * 0.008));
       }
 
-      // 하단 용량 및 고객상담실
       ctx.fillStyle = '#111111';
       ctx.font = `600 ${Math.max(10, Math.round(w * 0.032))}px Inter, sans-serif`;
       ctx.fillText(`NET WT. ${item.volume}`, padX, h - padY);
     }
 
     /**
-     * 5. 3D 스테이지 메쉬 빌드 (단독 뷰어 / 제품 비교 / 같은 제품 색상 비교)
-     * WebGL 모드와 CSS 3D 폴백 모드 모두 실제 mm 비율 스케일로 정교하게 빌드
+     * 5. 3D 스테이지 메쉬 빌드 (단독 뷰어 / 제품 비교 / 색상 비교 / 전후 비교)
      */
     function getItemsToRender() {
       if (state.mode === 'single') {
@@ -1067,22 +1044,21 @@
 
     function rebuild3DStage() {
       const itemsToRender = getItemsToRender();
-
       if (itemsToRender.length === 0) return;
 
-      // 렌더링 전 실제 등록된 이미지의 가로·세로 비율에 맞춰 상자 치수 자동 동기화 (lockDimensions 제외)
+      // 렌더링 전 실제 등록된 이미지 비율 동기화 (lockDimensions 제외)
       itemsToRender.forEach(item => syncBoxDimensionsFromImages(item));
 
-      // 쿠션 실제 높이(75mm)가 기존 모델링 크기(78)와 동일하게 보이도록 고정 비율 적용 (나머지 제품은 쿠션 대비 실제 mm 비율로 자동 스케일)
+      // 쿠션 실제 높이(75mm)를 화면 기준 크기(78)에 고정 매핑
       const CUSHION_REF_HEIGHT_MM = 75;
       const CUSHION_VISUAL_SIZE = 78;
       const unitScale = CUSHION_VISUAL_SIZE / CUSHION_REF_HEIGHT_MM;
-      const isMulti = state.mode === 'compare' || state.mode === 'shade-compare' || state.mode === 'before-after';
+
+      const isMulti = state.mode !== 'single' && itemsToRender.length > 1;
       const spacing = isMulti ? state.spacingMm : 0;
 
-      // 전체 가로 너비 계산
       const totalWidth = itemsToRender.reduce((sum, it, idx) => {
-        return sum + (it.width * unitScale) + (idx < itemsToRender.length - 1 ? spacing : 0);
+        return sum + (it.width * unitScale) + (idx > 0 ? spacing : 0);
       }, 0);
 
       if (!isWebGLAvailable) {
@@ -1092,16 +1068,16 @@
 
       if (!stageGroup) return;
 
-      // 기존 메쉬 제거
+      // 기존 메쉬 제거 및 메모리 정리
       while (stageGroup.children.length > 0) {
-        const obj = stageGroup.children[0];
-        if (obj.geometry) obj.geometry.dispose();
-        if (Array.isArray(obj.material)) {
-          obj.material.forEach(m => m.dispose());
-        } else if (obj.material) {
-          obj.material.dispose();
+        const child = stageGroup.children[0];
+        stageGroup.remove(child);
+        if (child.geometry) child.geometry.dispose();
+        if (Array.isArray(child.material)) {
+          child.material.forEach(m => m && m.dispose && m.dispose());
+        } else if (child.material && child.material.dispose) {
+          child.material.dispose();
         }
-        stageGroup.remove(obj);
       }
 
       let currentX = -totalWidth / 2;
@@ -1116,7 +1092,6 @@
         const materials = generateBoxMaterials(item);
         const mesh = new THREE.Mesh(geometry, materials);
 
-        // 미세한 종이 모서리 엣지 라인 추가
         const edgesGeo = new THREE.EdgesGeometry(geometry);
         const edgesMat = new THREE.LineBasicMaterial({
           color: 0x111111,
@@ -1126,7 +1101,6 @@
         const wireframe = new THREE.LineSegments(edgesGeo, edgesMat);
         mesh.add(wireframe);
 
-        // 단독 뷰어는 (0, 0, 0) 정중앙 피벗에서 제자리 회전, 비교 모드는 전체 그룹 수직 중심 기준 바닥 정렬
         const posX = currentX + w / 2;
         const posY = state.mode === 'single'
           ? 0
@@ -1140,35 +1114,21 @@
         currentX += w + spacing;
       });
 
-      // 비교 모드일 때는 바닥 기준선 그리드 가이드를 은은하게 추가
-      if (isMulti && itemsToRender.length > 1) {
-        const baselineWidth = Math.max(240, totalWidth + 60);
-        const lineGeo = new THREE.PlaneGeometry(baselineWidth, 70);
-        const lineMat = new THREE.MeshBasicMaterial({
-          color: 0xE5E5E5,
-          side: THREE.DoubleSide,
-          transparent: true,
-          opacity: 0.75
-        });
-        const basePlate = new THREE.Mesh(lineGeo, lineMat);
-        basePlate.rotation.x = -Math.PI / 2;
-        basePlate.position.y = -maxHeight / 2 - 0.6;
-        stageGroup.add(basePlate);
-      }
-
-      // 모드에 따른 기본 줌 거리 자동 보정 (단독 뷰어 및 비교 모드 모두 크게 보이도록 확대)
+      // 모드에 따른 기본 줌 거리 자동 보정 (사파리/크롬 모두 여유 있게 보이도록 조정)
       if (isMulti) {
         if ((state.mode === 'shade-compare' || state.mode === 'before-after') && (state.activeSingleId === 'slimliner' || state.activeSingleId === 'dualliner')) {
-          state.targetZoom = Math.max(150, totalWidth * 0.56 + 75);
+          state.targetZoom = Math.max(195, totalWidth * 0.68 + 100);
         } else {
-          state.targetZoom = Math.max(68, totalWidth * 0.46 + 22);
+          state.targetZoom = Math.max(115, totalWidth * 0.62 + 45);
         }
       } else {
         const singleItem = itemsToRender[0];
         if (singleItem && (singleItem.id === 'blusher' || singleItem.id === 'lip')) {
-          state.targetZoom = 62;
+          state.targetZoom = 115;
+        } else if (singleItem && (singleItem.id === 'slimliner' || singleItem.id === 'dualliner')) {
+          state.targetZoom = 195;
         } else {
-          state.targetZoom = 82;
+          state.targetZoom = 135;
         }
       }
     }
@@ -1180,8 +1140,8 @@
       if (!css3dWorldEl) return;
       css3dWorldEl.innerHTML = '';
 
-      // 3000px급 고해상도 도안의 폰트가 깨지거나 뭉개지지 않도록 큰 기준 픽셀 스케일 적용
-      const pxScale = 3.8;
+      // 사파리에서도 과도하게 커지지 않도록 안정적인 기준 픽셀 스케일 적용
+      const pxScale = 2.4;
       let currentX = -totalWidth / 2;
       const maxHeight = Math.max(...itemsToRender.map(it => it.height * unitScale));
 
@@ -1195,7 +1155,6 @@
         const h = sh * pxScale;
         const d = sd * pxScale;
 
-        // 단독 뷰어는 (0, 0, 0) 정중앙 피벗, 비교 모드는 전체 높이의 수직 중앙을 기준으로 바닥 기준선 정렬
         const posX = (currentX + sw / 2) * pxScale;
         const posY = state.mode === 'single'
           ? 0
@@ -1267,16 +1226,18 @@
 
       if (state.mode === 'compare' || state.mode === 'shade-compare' || state.mode === 'before-after') {
         if ((state.mode === 'shade-compare' || state.mode === 'before-after') && (state.activeSingleId === 'slimliner' || state.activeSingleId === 'dualliner')) {
-          state.targetZoom = Math.max(185, totalWidth * 0.65 + 95);
+          state.targetZoom = Math.max(210, totalWidth * 0.72 + 105);
         } else {
-          state.targetZoom = Math.max(96, totalWidth * 0.52 + 30);
+          state.targetZoom = Math.max(130, totalWidth * 0.62 + 50);
         }
       } else {
         const singleItem = itemsToRender[0];
         if (singleItem && (singleItem.id === 'blusher' || singleItem.id === 'lip')) {
-          state.targetZoom = 96;
+          state.targetZoom = 120;
+        } else if (singleItem && (singleItem.id === 'slimliner' || singleItem.id === 'dualliner')) {
+          state.targetZoom = 195;
         } else {
-          state.targetZoom = 128;
+          state.targetZoom = 140;
         }
       }
     }
@@ -1324,7 +1285,6 @@
     function setupInteractionEvents() {
       const container = document.getElementById('viewer-canvas-container');
 
-      // 마우스 드래그 회전
       container.addEventListener('mousedown', (e) => {
         state.isDragging = true;
         state.prevMouseX = e.clientX;
@@ -1346,13 +1306,11 @@
         state.isDragging = false;
       });
 
-      // 마우스 휠 확대/축소
       container.addEventListener('wheel', (e) => {
         e.preventDefault();
         state.targetZoom = Math.max(65, Math.min(480, state.targetZoom + e.deltaY * 0.18));
       }, { passive: false });
 
-      // 터치 회전 및 두 손가락 핀치 줌
       container.addEventListener('touchstart', (e) => {
         if (e.touches.length === 1) {
           state.isDragging = true;
@@ -1386,7 +1344,6 @@
         state.initialPinchDist = null;
       });
 
-      // 비교 간격 슬라이더
       document.getElementById('spacing-slider').addEventListener('input', (e) => {
         state.spacingMm = parseInt(e.target.value, 10);
         rebuild3DStage();
@@ -1410,7 +1367,7 @@
     }
 
     /**
-     * 8. UI 컨트롤 및 상태 업데이트 (단독 뷰어 / 비교샷 / 색상 비교 전환, 탭 및 컬러칩 렌더링)
+     * 8. UI 컨트롤 및 상태 업데이트
      */
     function setViewerMode(mode) {
       state.mode = mode;
@@ -1529,7 +1486,6 @@
             item.width + ' × ' + item.depth + ' × ' + item.height + ' mm &nbsp;·&nbsp; ' + shade.code + ' (' + shade.name + ')' +
           '</div>';
 
-        // 우측 상단 컬러(호수) 버튼 렌더링
         let chipsHtml = '';
         for (let idx = 0; idx < item.shades.length; idx++) {
           const s = item.shades[idx];
@@ -1558,7 +1514,6 @@
             '좌: 기존 원본(BEFORE) &nbsp;·&nbsp; 우: 리디자인 ' + shade.code + ' (' + item.width + ' × ' + item.depth + ' × ' + item.height + ' mm)' +
           '</div>';
 
-        // 우측 상단 호수 선택 버튼 (리디자인 AFTER 쪽 호수 실시간 변경)
         let chipsHtml = '';
         for (let idx = 0; idx < item.shades.length; idx++) {
           const s = item.shades[idx];
@@ -1589,7 +1544,6 @@
             item.width + ' × ' + item.depth + ' × ' + item.height + ' mm &nbsp;·&nbsp; ' + shadeSummary +
           '</div>';
 
-        // 우측 상단 컬러(호수) 다중 선택 버튼 렌더링
         let chipsHtml = '';
         for (let idx = 0; idx < item.shades.length; idx++) {
           const s = item.shades[idx];
@@ -1642,7 +1596,6 @@
       rebuild3DStage();
     }
 
-    // 처음 진입 시 기본 각도로 부드럽게 복귀
     function resetToDefaultView() {
       state.autoRotate = false;
       updateAutoRotateBtn();
@@ -1650,7 +1603,6 @@
       state.targetRotY = -0.42;
     }
 
-    // 카메라 각도 프리셋 (정면 리셋 시 앞면 정중앙이 화면 가운데를 정확히 바라보도록 설정)
     function setCameraPreset(preset) {
       state.autoRotate = false;
       updateAutoRotateBtn();
